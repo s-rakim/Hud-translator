@@ -78,6 +78,13 @@ def pick_backend():
         return Canned()
 
 
+def scene_is_up() -> bool:
+    """The menu panel fills its corner and the sky is above it, not some other window."""
+    panel = grabber.grab(Rect(64, 134, 290, 14)).reshape(-1, 3).astype(int)
+    sky = grabber.grab(Rect(64, 4, 290, 14)).reshape(-1, 3).astype(int)
+    return bool((abs(panel - (0xE4, 0xEF, 0xF3)) < 4).all() and (abs(sky - (0x5E, 0x36, 0x24)) < 14).all())
+
+
 def mouse(x: int, y: int, flags: int = 0) -> None:
     user32.SetCursorPos(x, y)
     if flags:
@@ -121,7 +128,8 @@ geometry = app.primaryScreen().geometry()
 full = Rect(0, 0, geometry.width(), geometry.height())
 hud = None
 try:
-    pump(5, until=lambda: abs(int(grabber.grab(Rect(70, 140, 1, 1))[0, 0, 0]) - 0xE4) < 4)
+    if not pump(30, until=scene_is_up):
+        sys.exit("the demo scene never appeared")
     pump(0.5)
     before = grabber.grab(full)
     cv2.imwrite(str(out / "0-original.png"), before)
