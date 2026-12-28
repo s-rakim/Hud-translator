@@ -11,7 +11,7 @@ if sys.platform != "win32":
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QImage, QPainter
+from PySide6.QtGui import QAction, QColor, QFont, QImage, QPainter
 from PySide6.QtWidgets import QApplication, QWidget
 
 from hudtranslator import app as app_module
@@ -200,6 +200,18 @@ def test_settings_reject_bad_shortcuts_then_save(hud, qapp):
     saved = Config.load()
     assert (saved.hotkeys["live"], saved.text_scale, saved.api_key) == ("Ctrl+Shift+F8", 1.3, "abc")
     assert not sheet.isVisible()
+
+
+def test_clear_icon_follows_the_tone(hud, qapp):
+    hud.open_settings()
+    for light, bright in ((False, True), (True, False)):
+        hud.settings._tint(light)
+        for edit in hud.settings.shortcuts.values():
+            (action,) = edit.findChildren(QAction, "_q_qlineeditclearaction")
+            image = action.icon().pixmap(16, 16).toImage()
+            solid = [image.pixelColor(x, y) for x in range(image.width()) for y in range(image.height())
+                     if image.pixelColor(x, y).alpha() > 200]
+            assert solid and all((c.lightness() > 128) is bright for c in solid)
 
 
 def test_picker_filters_and_picks(hud, qapp):

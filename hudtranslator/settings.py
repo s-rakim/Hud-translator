@@ -3,13 +3,14 @@ from __future__ import annotations
 import os
 
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal
-from PySide6.QtGui import QFont, QKeySequence
+from PySide6.QtGui import QAction, QFont, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QGridLayout, QHBoxLayout, QKeySequenceEdit, QLabel, QLineEdit, QSlider, QVBoxLayout)
 
 from .config import Config
 from .translate import CloudBackend, TranslateError
-from .widgets import SHADOW, Combo, GlassButton, GlassWindow, Toggle, sheet_style, ui_font
+from .widgets import (
+    SHADOW, Combo, GlassButton, GlassWindow, Toggle, icon_pixmap, ink, sheet_style, ui_font)
 from .win32 import parse_hotkey
 
 FREE_HINT = "Leave this empty to use Google’s free endpoint. It needs no account, but Google limits how often you can ask."
@@ -131,9 +132,17 @@ class Settings(GlassWindow):
         column.addWidget(self.error)
         column.addLayout(buttons)
 
-        self.tone_changed.connect(lambda light: self.setStyleSheet(sheet_style(light)))
-        self.setStyleSheet(sheet_style(False))
+        self.tone_changed.connect(self._tint)
+        self._tint(False)
         self._key_edited()
+
+    def _tint(self, light: bool) -> None:
+        self.setStyleSheet(sheet_style(light))
+        # Qt's own clear icon is dark grey, which disappears on dark glass.
+        icon = QIcon(icon_pixmap("x", 16, self.devicePixelRatioF(), ink(light).rgba()))
+        for edit in self.shortcuts.values():
+            for action in edit.findChildren(QAction, "_q_qlineeditclearaction"):
+                action.setIcon(icon)
 
     @staticmethod
     def _hint(text: str) -> QLabel:

@@ -2,6 +2,9 @@ name: Windows
 
 on:
   push:
+    branches: ["**"]
+  release:
+    types: [published]
   pull_request:
   workflow_dispatch:
 
@@ -77,3 +80,26 @@ jobs:
         with:
           name: HUDTranslator-portable
           path: dist/portable/HUDTranslator
+
+  release:
+    if: github.event_name == 'release'
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: HUDTranslator-exe
+          path: single
+      - uses: actions/download-artifact@v5
+        with:
+          name: HUDTranslator-portable
+          path: portable/HUDTranslator
+      - run: cd portable && zip -qr ../HUDTranslator-portable.zip HUDTranslator
+      - run: gh release upload "$TAG" single/HUDTranslator.exe HUDTranslator-portable.zip --clobber

@@ -6,19 +6,20 @@ your language, on glass plates that sit exactly where the original was.
 
 ![A Japanese game menu and story text, translated in place](docs/preview.png)
 
-*Rendered from the app's test scene, with the English filled in by hand.*
+*Running on Windows, translated live by Google.*
 
 ## Start it
 
 You need Windows 10 version 2004 or later.
 
-**With the exe.** Open the [Actions tab](https://github.com/s-rakim/Hud-translator/actions),
-pick the latest run with a green check, and download one of these under Artifacts:
+**With the exe.** Get one of these from the
+[latest release](https://github.com/s-rakim/Hud-translator/releases/latest):
 
-- `HUDTranslator-exe` is a single file. It unpacks itself on every launch, so it
-  takes longer to open.
-- `HUDTranslator-portable` is a folder. Unzip it anywhere and run
-  `HUDTranslator.exe` inside. It opens faster.
+- [HUDTranslator.exe](https://github.com/s-rakim/Hud-translator/releases/latest/download/HUDTranslator.exe)
+  is a single file. It unpacks itself on every launch, so it takes a few seconds
+  to open.
+- [HUDTranslator-portable.zip](https://github.com/s-rakim/Hud-translator/releases/latest/download/HUDTranslator-portable.zip)
+  is a folder. Unzip it anywhere and run `HUDTranslator.exe` inside. It opens faster.
 
 The exe isn't signed, so Windows SmartScreen may warn you the first time. Choose
 **More info**, then **Run anyway**.
@@ -114,6 +115,11 @@ pyinstaller hud-translator.spec
 
 The last one builds the portable folder in `dist`. Set `HUD_ONE_FILE=1` first to
 get the single exe.
+
+To put out a new version, change the number in `pyproject.toml` and
+`hudtranslator/__init__.py`, then publish a release on GitHub with a matching
+tag, like `v0.2.0`. The exe and the zip are attached to it a few minutes later,
+once the tests have passed.
 
 `python -m tools.demo_scene` opens a fake Japanese game to practice on.
 `python -m tools.windows_check` drives the real app on your desktop with
