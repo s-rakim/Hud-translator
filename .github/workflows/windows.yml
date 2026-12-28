@@ -1,0 +1,62 @@
+name: Windows
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e .[dev]
+      - run: python -m pytest -q
+      - name: Drive the app on a real desktop
+        run: python -X utf8 -m tools.windows_check shots
+      - name: Type into another program
+        run: python -X utf8 -m tools.typing_check
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: screenshots
+          path: shots
+
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e .[dev]
+      - run: pyinstaller --noconfirm hud-translator.spec
+      - name: Check that the packaged app can read text
+        shell: pwsh
+        run: |
+          $test = Start-Process dist/HUDTranslator/HUDTranslator.exe -ArgumentList '--self-test' -Wait -PassThru
+          if ($test.ExitCode -ne 0) { throw "self-test exited with $($test.ExitCode)" }
+          $app = Start-Process dist/HUDTranslator/HUDTranslator.exe -PassThru
+          Start-Sleep 8
+          if ($app.HasExited) { throw "the app closed on its own with $($app.ExitCode)" }
+          Stop-Process -Id $app.Id
+      - uses: actions/upload-artifact@v5
+        with:
+          name: HUDTranslator
+          path: dist/HUDTranslator
