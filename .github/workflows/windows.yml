@@ -46,17 +46,34 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - run: pip install -e .[dev]
-      - run: pyinstaller --noconfirm hud-translator.spec
-      - name: Check that the packaged app can read text
+      - name: Build the portable folder
+        run: pyinstaller --noconfirm --distpath dist/portable --workpath build/portable hud-translator.spec
+      - name: Build the single exe
+        run: pyinstaller --noconfirm --distpath dist/single --workpath build/single hud-translator.spec
+        env:
+          HUD_ONE_FILE: "1"
+      - name: Check that both open and can read text
         shell: pwsh
         run: |
-          $test = Start-Process dist/HUDTranslator/HUDTranslator.exe -ArgumentList '--self-test' -Wait -PassThru
-          if ($test.ExitCode -ne 0) { throw "self-test exited with $($test.ExitCode)" }
-          $app = Start-Process dist/HUDTranslator/HUDTranslator.exe -PassThru
-          Start-Sleep 8
-          if ($app.HasExited) { throw "the app closed on its own with $($app.ExitCode)" }
-          Stop-Process -Id $app.Id
+          foreach ($exe in 'dist/portable/HUDTranslator/HUDTranslator.exe', 'dist/single/HUDTranslator.exe') {
+            foreach ($launch in 1, 2) {
+              $time = Measure-Command {
+                $script:test = Start-Process $exe -ArgumentList '--self-test' -Wait -PassThru
+              }
+              if ($test.ExitCode -ne 0) { throw "$exe self-test exited with $($test.ExitCode)" }
+              "{0} launch {1}: opened, read text and closed in {2:n1} s" -f $exe, $launch, $time.TotalSeconds
+            }
+            $app = Start-Process $exe -PassThru
+            Start-Sleep 12
+            if ($app.HasExited) { throw "$exe closed on its own with $($app.ExitCode)" }
+            Get-Process HUDTranslator | Stop-Process -Force
+            Start-Sleep 1
+          }
       - uses: actions/upload-artifact@v5
         with:
-          name: HUDTranslator
-          path: dist/HUDTranslator
+          name: HUDTranslator-exe
+          path: dist/single/HUDTranslator.exe
+      - uses: actions/upload-artifact@v5
+        with:
+          name: HUDTranslator-portable
+          path: dist/portable/HUDTranslator

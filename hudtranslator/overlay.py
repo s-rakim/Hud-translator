@@ -151,10 +151,14 @@ class Overlay(QWidget):
         self.update()
 
     def _fade_in(self, plate: _Plate) -> None:
+        # An animation of 0 ms never reports its end value, so don't start one.
+        if not win32.animations_enabled():
+            plate.opacity = 1.0
+            return
         motion = QVariantAnimation(self)
         motion.setStartValue(0.0)
         motion.setEndValue(1.0)
-        motion.setDuration(140 if win32.animations_enabled() else 0)
+        motion.setDuration(140)
         motion.valueChanged.connect(lambda value: self._fade(plate, value))
         motion.start(QVariantAnimation.DeletionPolicy.DeleteWhenStopped)
 

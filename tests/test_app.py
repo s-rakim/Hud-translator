@@ -12,7 +12,7 @@ if sys.platform != "win32":
 
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QImage, QPainter
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QWidget
 
 from hudtranslator import app as app_module
 from hudtranslator.config import Config
@@ -20,6 +20,7 @@ from hudtranslator.languages import source_codes
 from hudtranslator.layout import Rect
 from hudtranslator.overlay import fit_plate
 from hudtranslator.translate import TranslateError
+from hudtranslator.widgets import Glide
 
 W, H = 760, 420
 
@@ -115,6 +116,22 @@ def test_reads_translates_and_follows_changes(hud, qapp):
     FakeScreen.image = paint()
     until(qapp, lambda: not hud.blocks)
     assert not hud.overlay._plates
+
+
+@pytest.mark.parametrize("animated", [True, False])
+def test_plates_show_with_windows_animations_on_or_off(hud, qapp, monkeypatch, animated):
+    monkeypatch.setattr("hudtranslator.win32.animations_enabled", lambda: animated)
+    start(hud, qapp)
+    until(qapp, lambda: all(p.opacity == 1 for p in hud.overlay._plates.values()), seconds=2)
+
+
+@pytest.mark.parametrize("animated", [True, False])
+def test_controls_reach_their_target_either_way(qapp, monkeypatch, animated):
+    monkeypatch.setattr("hudtranslator.win32.animations_enabled", lambda: animated)
+    glide = Glide(QWidget(), 0, 40)
+    for target in (1, 0, 1, 1, 0):
+        glide.to(target)
+        until(qapp, lambda: glide.now == target, seconds=2)
 
 
 def test_modes_pause_and_language_change(hud, qapp):

@@ -70,9 +70,12 @@ class Glide(QVariantAnimation):
 
     def to(self, target: float) -> None:
         self.stop()
+        if not win32.animations_enabled():
+            self._step(float(target))
+            return
         self.setStartValue(self.now)
         self.setEndValue(float(target))
-        self.setDuration(self._ms if win32.animations_enabled() else 0)
+        self.setDuration(self._ms)
         self.start()
 
     def _step(self, value: float) -> None:

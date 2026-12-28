@@ -10,19 +10,22 @@ your language, on glass plates that sit exactly where the original was.
 
 ## Start it
 
-You need Windows 10 version 2004 or later, and Python 3.11 or later.
+You need Windows 10 version 2004 or later.
 
-Double-click `start.bat`. The first run sets everything up and takes a few
-minutes. After that it opens straight away.
+**With the exe.** Open the [Actions tab](https://github.com/s-rakim/Hud-translator/actions),
+pick the latest run with a green check, and download one of these under Artifacts:
 
-To build a standalone `.exe` instead:
+- `HUDTranslator-exe` is a single file. It unpacks itself on every launch, so it
+  takes longer to open.
+- `HUDTranslator-portable` is a folder. Unzip it anywhere and run
+  `HUDTranslator.exe` inside. It opens faster.
 
-```bash
-pip install -e .[dev]
-pyinstaller hud-translator.spec
-```
+The exe isn't signed, so Windows SmartScreen may warn you the first time. Choose
+**More info**, then **Run anyway**.
 
-The result is in `dist/HUDTranslator`.
+**From source.** Install Python 3.11 or later and double-click `start.bat`. The
+first run sets everything up and takes a few minutes. After that it opens
+straight away.
 
 ## Use it
 
@@ -106,7 +109,11 @@ only covers the built-in ones. Vietnamese works as a target only.
 ```bash
 pip install -e .[dev]
 python -m pytest
+pyinstaller hud-translator.spec
 ```
+
+The last one builds the portable folder in `dist`. Set `HUD_ONE_FILE=1` first to
+get the single exe.
 
 `python -m tools.demo_scene` opens a fake Japanese game to practice on.
 `python -m tools.windows_check` drives the real app on your desktop with
