@@ -1,21 +1,105 @@
 name: Windows
-on: [push]
+
+on:
+  push:
+    branches: ["**"]
+  release:
+    types: [published]
+  pull_request:
+  workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: windows-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        n: [1, 2, 3, 4, 5]
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
-        with: {python-version: "3.13", cache: pip, cache-dependency-path: pyproject.toml}
-      - run: pip install -q -e .
-      - run: python -X utf8 -m tools.capture_stress shots
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e .[dev]
+      - run: python -m pytest -q
+      - name: Drive the app on a real desktop
+        run: python -X utf8 -m tools.windows_check shots
+      - name: Type into another program
+        run: python -X utf8 -m tools.typing_check
       - uses: actions/upload-artifact@v5
         if: always()
-        with: {name: "shots-${{ matrix.n }}", path: shots}
+        with:
+          name: screenshots
+          path: shots
+
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e .[dev]
+      - name: Build the portable folder
+        run: pyinstaller --noconfirm --distpath dist/portable --workpath build/portable hud-translator.spec
+      - name: Build the single exe
+        run: pyinstaller --noconfirm --distpath dist/single --workpath build/single hud-translator.spec
+        env:
+          HUD_ONE_FILE: "1"
+      - name: Check that both open and can read text
+        shell: pwsh
+        run: |
+          foreach ($exe in 'dist/portable/HUDTranslator/HUDTranslator.exe', 'dist/single/HUDTranslator.exe') {
+            foreach ($launch in 1, 2) {
+              $time = Measure-Command {
+                $script:test = Start-Process $exe -ArgumentList '--self-test' -Wait -PassThru
+              }
+              if ($test.ExitCode -ne 0) { throw "$exe self-test exited with $($test.ExitCode)" }
+              "{0} launch {1}: opened, read text and closed in {2:n1} s" -f $exe, $launch, $time.TotalSeconds
+            }
+            $app = Start-Process $exe -PassThru
+            Start-Sleep 12
+            if ($app.HasExited) { throw "$exe closed on its own with $($app.ExitCode)" }
+            Get-Process HUDTranslator | Stop-Process -Force
+            Start-Sleep 1
+          }
+      - uses: actions/upload-artifact@v5
+        with:
+          name: HUDTranslator-exe
+          path: dist/single/HUDTranslator.exe
+      - uses: actions/upload-artifact@v5
+        with:
+          name: HUDTranslator-portable
+          path: dist/portable/HUDTranslator
+
+  release:
+    if: github.event_name == 'release'
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: HUDTranslator-exe
+          path: single
+      - uses: actions/download-artifact@v5
+        with:
+          name: HUDTranslator-portable
+          path: portable/HUDTranslator
+      - run: cd portable && zip -qr ../HUDTranslator-portable.zip HUDTranslator
+      - run: gh release upload "$TAG" single/HUDTranslator.exe HUDTranslator-portable.zip --clobber
